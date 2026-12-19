@@ -1,0 +1,2 @@
+# Only serve index.html for unmatched routes (never overrides existing assets)
+/*  /index.html  200
