@@ -39,14 +39,15 @@
   const BUTTERFLY_FLAPS = 30;
 
   const CLOSEUP_LILY = 1;
-  const CLOSEUP_ZOOM = 1.58;
+  const CLOSEUP_ZOOM = 1.48;
   const CLOSEUP_TIMES = [0.18, 0.40, 0.62, 0.86];
   const CLOSEUP_SLOWDOWN = 0.62;
 
   const CAMERA_TILT = 30.0;
   const CAMERA_DISTANCE = 17.0;
-  const VIEW_WIDTH = 7.35;
-  const CENTER_HEIGHT = 0.92;
+  const VIEW_WIDTH = 7.2;
+  const VIEW_HEIGHT = 10.6;
+  const CENTER_HEIGHT = 1.12;
 
   const CELL_FILL = 0.58;
   const BRIGHTNESS = 1.24;
@@ -1334,7 +1335,7 @@
       out[outOff] = nx * inv; out[outOff + 1] = ny * inv; out[outOff + 2] = nz * inv;
     }
 
-    stamenPos(id, out, outOff) {
+    evalStamenPos(id, out, outOff) {
       const lily = Math.floor(id / this.stamenCount);
       const pt = id - lily * this.stamenCount;
       const grow = 0.35 + 0.65 * this._bloom[lily];
@@ -1350,7 +1351,7 @@
       out[outOff + 2] = lx * tf[fo + 2] + ly * tf[fo + 5] + lz * tf[fo + 8] + this._to[lily * 3 + 2];
     }
 
-    stamenNrm(id, out, outOff) {
+    evalStamenNrm(id, out, outOff) {
       const lily = Math.floor(id / this.stamenCount);
       const pt = id - lily * this.stamenCount;
       const lx = this.stamenNrm[pt * 3];
@@ -1559,10 +1560,10 @@
       this.totalCells = this.cols * this.rows;
       this.cx = width / 2;
       this.cy = height / 2;
-      this.focal = (width * CAMERA_DISTANCE) / VIEW_WIDTH;
+      this.focal = Math.min(width / VIEW_WIDTH, height / VIEW_HEIGHT) * CAMERA_DISTANCE;
 
       const coarse = ((0.82 * cellW) / this.focal) * CAMERA_DISTANCE;
-      const spacing = Math.max(0.036, coarse / (CLOSEUP_ZOOM * 0.92));
+      const spacing = Math.max(0.034, coarse / 1.55);
 
       const { lilies: lilyDirs, roses: roseDirs } = arrange();
       const rng = new RNG(SEED + 1);
@@ -1687,8 +1688,8 @@
     }
 
     adapt(elapsedMs) {
-      const change = elapsedMs > 28 ? 0.92 : 1.02;
-      this.detail = Math.min(1.0, Math.max(0.55, this.detail * change));
+      const change = elapsedMs > 32 ? 0.96 : 1.02;
+      this.detail = Math.min(1.0, Math.max(0.82, this.detail * change));
     }
 
     closeness(phase, t) {
@@ -1711,11 +1712,11 @@
       viewT[3] = 0; viewT[4] = cx; viewT[5] = sx;
       viewT[6] = 0; viewT[7] = -sx; viewT[8] = cx;
 
-      // turn = (view @ yawMat).T
+      // turn = (view @ yawMat).T  — exact match to lily_bouquet.py
       const turn = this._turn;
-      turn[0] = cy;       turn[1] = -sy * sx; turn[2] = sy * cx;
+      turn[0] = cy;       turn[1] = sy * sx;  turn[2] = -sy * cx;
       turn[3] = 0;        turn[4] = cx;       turn[5] = sx;
-      turn[6] = -sy;      turn[7] = -cy * sx; turn[8] = cy * cx;
+      turn[6] = sy;       turn[7] = -cy * sx; turn[8] = cy * cx;
 
       const close = this.closeness(phase, t);
       const zoom = Math.pow(CLOSEUP_ZOOM, close);
@@ -1750,8 +1751,7 @@
       const tmp = this._tmpVec;
       const posArr = this.pos;
 
-      const zoomRatio = zoom / CLOSEUP_ZOOM;
-      const baseShare = 0.90 * this.detail * zoomRatio * zoomRatio;
+      const baseShare = this.detail;
 
       for (let ci = 0; ci < this.chunks.length; ci++) {
         const ch = this.chunks[ci];
@@ -1782,7 +1782,7 @@
             this.lilies.petalPos(id - this.fixed, tmp, 0);
             px = tmp[0]; py = tmp[1]; pz = tmp[2];
           } else {
-            this.lilies.stamenPos(id - this.petalEnd, tmp, 0);
+            this.lilies.evalStamenPos(id - this.petalEnd, tmp, 0);
             px = tmp[0]; py = tmp[1]; pz = tmp[2];
           }
           const depth = CAMERA_DISTANCE - pz;
@@ -1853,7 +1853,7 @@
           this.lilies.petalNrm(id - this.fixed, tmp, 0);
           nx = tmp[0]; ny = tmp[1]; nz = tmp[2];
         } else if (id < this.bouquet) {
-          this.lilies.stamenNrm(id - this.petalEnd, tmp, 0);
+          this.lilies.evalStamenNrm(id - this.petalEnd, tmp, 0);
           nx = tmp[0]; ny = tmp[1]; nz = tmp[2];
         } else {
           const fo = (id - this.bouquet) * 3;
@@ -2135,7 +2135,7 @@
           this.scene.lilies.petalPos(id - this.scene.fixed, tmp, 0);
           wx = tmp[0]; wy = tmp[1]; wz = tmp[2];
         } else {
-          this.scene.lilies.stamenPos(id - this.scene.petalEnd, tmp, 0);
+          this.scene.lilies.evalStamenPos(id - this.scene.petalEnd, tmp, 0);
           wx = tmp[0]; wy = tmp[1]; wz = tmp[2];
         }
         const sc = focalZoom / (CAMERA_DISTANCE - wz);
@@ -2207,6 +2207,7 @@
           const chIdx = tok[(c + 5 * r) % this.tokenLen[tokIdx]];
           const glyph = glyphAlpha[chIdx];
           const px0 = c * cw;
+          const alpha = light >= 18 ? 255 : Math.min(255, Math.max(0, (light * 14.2) | 0));
           for (let gy = 0; gy < ch; gy++) {
             const dst = (py0 + gy) * W + px0;
             const gRow = gy * cw;
@@ -2215,8 +2216,6 @@
               const pr = (rr * a) | 0;
               const pg = (gg * a) | 0;
               const pb = (bb * a) | 0;
-              // Soft alpha ramp so outer bouquet blends seamlessly into velvet night
-              const alpha = Math.min(255, Math.max(0, (light * 3.1) | 0));
               px32[dst + gx] = (alpha << 24) | (pb << 16) | (pg << 8) | pr;
             }
           }

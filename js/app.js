@@ -24,8 +24,9 @@
       }
 
       span.className = "char-3d";
-      const enterDelay = (baseDelay + idx * stepDelay).toFixed(3);
-      const waveDelay = (1.35 + idx * 0.19).toFixed(3);
+      const enterDelayNum = baseDelay + idx * stepDelay;
+      const enterDelay = enterDelayNum.toFixed(3);
+      const waveDelay = (enterDelayNum + 1.22 + idx * 0.12).toFixed(3);
       const shimmerDelay = (idx * 0.16).toFixed(3);
       span.style.setProperty("--enter-delay", `${enterDelay}s`);
       span.style.setProperty("--wave-delay", `${waveDelay}s`);
